@@ -21,7 +21,7 @@ In T3 Code, select that environment (e.g., your local machine), open your new or
 
 > "Use `t3-bmad-init` to bootstrap this project (`my-org/my-app`) with BMAD and a private `my-org/my-app-bmad` store repo (plus the CI guardrail)."
 
-> **Note for T3 Code + Antigravity:** Antigravity's security boundary denies `read_file` on paths that resolve through a symlink into `~/.agents/skills/`. Passing `--copy` installs real files into `~/.gemini/config/skills/`. If T3 Code's Antigravity runtime already created symlinks under `~/.t3/userdata/providers/antigravity/*/config/skills/t3-bmad-*` pointing to `~/.agents/skills/`, replace those symlinks with copies (or run the thread on Claude Code / Codex).
+> **Note for T3 Code + Antigravity:** Antigravity's security boundary denies `read_file` on paths that resolve through a symlink into `~/.agents/skills/`. Passing `--copy` installs real files for detected agents; if T3 Code's Antigravity runtime created symlinks under `~/.t3/userdata/providers/antigravity/*/config/skills/t3-bmad-*` pointing to `~/.agents/skills/`, replace those symlinks with real copies via `cp -RL ~/.agents/skills/t3-bmad-*` (or run the thread on Claude Code / Codex).
 
 `t3-bmad-init` automates Steps 1–4 below idempotently (using its bundled templates in `skills/t3-bmad-init/assets/`), verifies `resolve_config.py --check`, and hands off to Step 5.
 
