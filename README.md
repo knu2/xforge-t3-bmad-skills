@@ -16,13 +16,14 @@ Install all 3 skills globally on **any machine or T3 Code environment** (macOS, 
 
 ```bash
 # Global install (authenticated HTTPS — or use git@github.com:knu2/xforge-t3-bmad-skills.git for SSH)
-npx skills add https://github.com/knu2/xforge-t3-bmad-skills.git --global --skill '*' -y
+# `--copy` is recommended because Antigravity blocks `read_file` on symlinks resolving into `~/.agents/skills/`.
+npx skills add https://github.com/knu2/xforge-t3-bmad-skills.git --global --skill '*' --copy -y
 
 # Or install directly into a single project
-npx skills add https://github.com/knu2/xforge-t3-bmad-skills.git --skill '*' -y
+npx skills add https://github.com/knu2/xforge-t3-bmad-skills.git --skill '*' --copy -y
 ```
 
-*(Skills are completely environment-agnostic and never assume a specific host. When using T3 Code with multiple linked environments, install the skills on each machine where you run threads and pick that environment when opening your project.)*
+*(Skills are completely environment-agnostic and never assume a specific host. When using T3 Code with multiple linked environments, install the skills on each machine where you run threads and pick that environment when opening your project. If T3 Code's Antigravity provider still has stale symlinks into `~/.agents/skills/` under `~/.t3/userdata/providers/antigravity/*/config/skills/`, replace them with copies from `~/.gemini/config/skills/t3-bmad-*` or use Claude Code / Codex.)*
 
 Set your standardized GitHub handle once so ticket claims match PR authorship across your team:
 

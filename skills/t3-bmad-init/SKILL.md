@@ -52,15 +52,15 @@ fi
 Verify the companion global skills `t3-bmad-orchestrator` and `t3-bmad-handoff` are installed in the active environment (e.g., `~/.agents/skills/t3-bmad-*` or the harness's global skills directory). If missing on this machine, install them with:
 
 ```bash
-npx skills add https://github.com/knu2/xforge-t3-bmad-skills.git --global --skill '*' -y
+npx skills add https://github.com/knu2/xforge-t3-bmad-skills.git --global --skill '*' --copy -y
 ```
-*(Or use the SSH URL `git@github.com:knu2/xforge-t3-bmad-skills.git` if this machine authenticates to GitHub over SSH.)*
+*(Pass `--copy` so Antigravity gets real files instead of symlinks into `~/.agents/skills/`, which Antigravity's `read_file` boundary blocks. Use `git@github.com:knu2/xforge-t3-bmad-skills.git` if this machine authenticates over SSH.)*
 
 ## Step 2: Confirm project and repository layout
 
 Inspect the current working directory (`git rev-parse --show-toplevel`, `git remote -v`, `ls -la`) and determine:
 
-1. **App repository:** `<org>/<project>` (existing remote or new repo to create; default branch `main` unless specified) and local checkout path.
+1. **App repository:** `<org>/<project>` (existing remote or new repo to create; default branch `main` unless specified) and local checkout path. If the user omits `<org>/<project>` or passes literal placeholder text, propose `<gh-login>/<basename-of-cwd>` (e.g., `$(gh api user -q .login)/$(basename "$PWD")`) and confirm with the user before creating any remote repository.
 2. **BMad store repository:** `<org>/<project>-bmad` (private by default). Ask only if the org/repo name or visibility isn't obvious from the app repo or the user's request.
 3. **BMAD modules:** default to `method` (which always includes `core-tools`); ask or honor any extra modules requested (e.g., `tea`, `founder`, `creative`, `toolsmith`).
 4. **Agent tools (`--tools`):** default to `antigravity,claude-code,codex,cursor` (covering `.agents/skills` and `.claude/skills` for T3 Code harnesses), or honor what the user prefers.

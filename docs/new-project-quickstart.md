@@ -11,14 +11,17 @@ All three skills are **environment-agnostic** — they work identically on macOS
 On the machine where you want to build (e.g., your laptop locally or a remote linked host), install the `t3-bmad-*` skills globally once:
 
 ```bash
-npx skills add https://github.com/knu2/xforge-t3-bmad-skills.git --global --skill '*' -y
+# Use `--copy` so Antigravity receives real files (Antigravity blocks `read_file` on symlinks into `~/.agents/skills/`)
+npx skills add https://github.com/knu2/xforge-t3-bmad-skills.git --global --skill '*' --copy -y
 # Or over SSH:
-# npx skills add git@github.com:knu2/xforge-t3-bmad-skills.git --global --skill '*' -y
+# npx skills add git@github.com:knu2/xforge-t3-bmad-skills.git --global --skill '*' --copy -y
 ```
 
-In T3 Code, select that environment (e.g., your local machine), open your new or existing project directory, and ask the agent:
+In T3 Code, select that environment (e.g., your local machine), open your new or existing project directory, and ask the agent (replacing `my-org/my-app` with your GitHub owner and repo name, or omitting it to infer from the folder name):
 
-> "Use `t3-bmad-init` to bootstrap this project (`<org>/<project>`) with BMAD and a private `<org>/<project>-bmad` store repo (plus the CI guardrail)."
+> "Use `t3-bmad-init` to bootstrap this project (`my-org/my-app`) with BMAD and a private `my-org/my-app-bmad` store repo (plus the CI guardrail)."
+
+> **Note for T3 Code + Antigravity:** Antigravity's security boundary denies `read_file` on paths that resolve through a symlink into `~/.agents/skills/`. Passing `--copy` installs real files into `~/.gemini/config/skills/`. If T3 Code's Antigravity runtime already created symlinks under `~/.t3/userdata/providers/antigravity/*/config/skills/t3-bmad-*` pointing to `~/.agents/skills/`, replace those symlinks with copies (or run the thread on Claude Code / Codex).
 
 `t3-bmad-init` automates Steps 1–4 below idempotently (using its bundled templates in `skills/t3-bmad-init/assets/`), verifies `resolve_config.py --check`, and hands off to Step 5.
 
@@ -32,7 +35,7 @@ Ensure `uv`, Node.js 22+, `git`, and authenticated `gh` are installed, then set 
 
 ```bash
 git config --global bmad.assignee "$(gh api user -q .login)"
-npx skills add https://github.com/knu2/xforge-t3-bmad-skills.git --global --skill '*' -y
+npx skills add https://github.com/knu2/xforge-t3-bmad-skills.git --global --skill '*' --copy -y
 ```
 
 ### Step 2 — Create the two GitHub repositories
@@ -106,7 +109,7 @@ When another developer joins a repo already bootstrapped with `t3-bmad-init`:
 ```bash
 # 1. Standardize your GitHub handle once per machine
 git config --global bmad.assignee "$(gh api user -q .login)"
-npx skills add https://github.com/knu2/xforge-t3-bmad-skills.git --global --skill '*' -y
+npx skills add https://github.com/knu2/xforge-t3-bmad-skills.git --global --skill '*' --copy -y
 
 # 2. Clone the app repo and the separate BMad store
 git clone "https://github.com/<org>/<project>.git"
