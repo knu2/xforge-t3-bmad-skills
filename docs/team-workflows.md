@@ -1,6 +1,6 @@
-# Multi-Developer Team Workflows (T3 Code + BMAD v7.1.0)
+# Multi-Developer Team Workflows (T3 Code + BMAD v7.1+ / v7.2.x)
 
-This guide describes the **"Federated Orchestrators, One Shared Git Board"** architecture for scaling T3 Code + BMAD v7.1.0 across a multi-developer engineering team.
+This guide describes the **"Federated Orchestrators, One Shared Git Board"** architecture for scaling T3 Code + BMAD (`v7.1+`, `v7.2.x` recommended) across a multi-developer engineering team.
 
 ## Core Architecture
 
@@ -8,7 +8,7 @@ Every developer runs their own local T3 Code orchestrator thread (conducting par
 
 1. **Separate Git BMad store (`<project>-bmad` cloned at `_bmad-output`)** — acts as a distributed, versioned Kanban board and optimistic lock server via `git push` + bounded rebase-retry.
 2. **Per-ticket `*-plan.md` + `assignee` (GitHub handle)** — provides atomic optimistic locking. Two developers claiming different tickets rebase cleanly; two developers racing to claim the same ticket hit a deterministic conflict or post-rebase `assignee` mismatch, causing the loser to drop the claim and move on.
-3. **BMAD v7.1.0 3-tier config** — committed `_bmad/custom/rules.toml`, `config.toml`, `<skill>.toml`, and `t3-bmad.toml` enforce team-wide standards; gitignored `*.user.toml` (`config.user.toml`, `rules.user.toml`, `t3-bmad.user.toml`) keeps personal provider/model preferences, active initiative, and lane filters isolated per developer and inherited read-only by worktrees via git `commondir`.
+3. **BMAD `v7.1+` 3-tier config** — committed `_bmad/custom/rules.toml`, `config.toml`, `<skill>.toml`, and `t3-bmad.toml` enforce team-wide standards; gitignored `*.user.toml` (`config.user.toml`, `rules.user.toml`, `t3-bmad.user.toml`) keeps personal provider/model preferences, active initiative, and lane filters isolated per developer and inherited read-only by worktrees via git `commondir`.
 4. **Plan continuity (`after`, `gated_by`, `tickets.py note`)** — preserves architectural context across developer boundaries when Dev B starts a ticket that depends on Dev A's merged work.
 
 ---

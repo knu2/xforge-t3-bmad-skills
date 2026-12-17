@@ -1,0 +1,17 @@
+# Optional per-developer overrides for t3-bmad-orchestrator and t3-bmad-handoff.
+# Copy to: <project-root>/_bmad/custom/t3-bmad.user.toml
+#
+# Automatically gitignored by `_bmad/custom/.gitignore` (`*.user.toml`) and read
+# from the main checkout via git `commondir` by delegated worktrees.
+
+# Standardized GitHub handle used for ticket ownership & optimistic locking
+# (also configurable globally via: git config --global bmad.assignee "<handle>")
+assignee = "your-github-handle"
+
+# Optional epic lane filter: restrict this developer's orchestrator to specific
+# epic slugs/IDs when claiming new unassigned tickets. Omit or leave empty to
+# claim across the entire active initiative.
+# epics = ["epic-auth-v2", "epic-billing"]
+
+# Optional personal override for worktree smoke-test `.env` provisioning
+# env_command = "op inject -i .env.tpl -o .env"

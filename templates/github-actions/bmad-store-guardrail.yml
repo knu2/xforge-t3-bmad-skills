@@ -1,4 +1,4 @@
-# Reusable CI guardrail for a `<project>-bmad` store repository.
+# Reusable CI guardrail for a `<project>-bmad` store repository (BMAD v7.1+ / v7.2.x).
 # Copy to: <project>-bmad/.github/workflows/bmad-store-guardrail.yml
 #
 # Required repository configuration on `<project>-bmad`:
@@ -8,6 +8,8 @@
 #     `APP_REPO` (needed when `APP_REPO` is private; omit if public).
 #   - Variable `APP_REPO_REF` (optional): branch/tag of `APP_REPO` to read `_bmad/`
 #     from (defaults to the app repo's default branch).
+#   - Variable `BMAD_STRICT_TRACE` (optional): set to `true` on BMAD v7.2+ repos
+#     to fail CI when `tickets.py trace` reports `clean: false` (default: advisory).
 #   - Variable `BMAD_WEBHOOK_URL` (optional): webhook URL notified on pushes when
 #     a ticket plan transitions to `status: blocked` or `status: built`.
 #   - Secret `BMAD_WEBHOOK_TOKEN` (optional): Bearer token sent in `Authorization`
@@ -50,11 +52,14 @@ jobs:
       - name: Set up uv
         uses: astral-sh/setup-uv@v5
 
-      - name: Run tickets.py status and next across all containers
+      - name: Run tickets.py status, next, and trace (v7.2+) across all containers
+        env:
+          BMAD_STRICT_TRACE: ${{ vars.BMAD_STRICT_TRACE || 'false' }}
         shell: bash
         run: |
           python3 - <<'PY'
           import json
+          import os
           import subprocess
           import sys
           from pathlib import Path
@@ -62,6 +67,7 @@ jobs:
           app_root = Path("_app").resolve()
           store_root = app_root / "_bmad-output"
           tickets_py = app_root / "_bmad/method/scripts/tickets.py"
+          strict_trace = os.environ.get("BMAD_STRICT_TRACE", "").lower() in ("1", "true", "yes")
 
           if not tickets_py.is_file():
               print(f"ERROR: {tickets_py} not found in APP_REPO", file=sys.stderr)
@@ -80,8 +86,23 @@ jobs:
               print("No program-*, initiative-*, or backlog directories found; nothing to validate.")
               sys.exit(0)
 
+          # Auto-detect BMAD v7.2+ `tickets.py trace` subcommand
+          trace_probe = subprocess.run(
+              ["uv", "run", str(tickets_py), "trace", "--help"],
+              capture_output=True, text=True,
+          )
+          has_trace = trace_probe.returncode == 0
+
           issue_keys = ("problems", "unpinned_after", "undeclared_after", "order_conflict")
+          trace_issue_keys = (
+              "uncovered_ids",
+              "dangling_covers",
+              "covers_drift",
+              "unmapped_okrs",
+              "missing_context",
+          )
           failures = []
+          advisories = []
 
           for target in targets:
               rel = target.relative_to(store_root)
@@ -109,7 +130,34 @@ jobs:
                       if val:
                           failures.append(f"[{rel}] tickets.py {cmd_name} reported {key}: {json.dumps(val)}")
 
+              if has_trace:
+                  trace_cmd = [
+                      "uv", "run", str(tickets_py),
+                      "--project-root", str(app_root),
+                      "--no-workspace",
+                      "trace", str(target),
+                  ]
+                  tproc = subprocess.run(trace_cmd, capture_output=True, text=True)
+                  if tproc.returncode != 0:
+                      msg = f"[{rel}] tickets.py trace exited {tproc.returncode}:\n{tproc.stderr or tproc.stdout}"
+                      (failures if strict_trace else advisories).append(msg)
+                  else:
+                      try:
+                          tdata = json.loads(tproc.stdout)
+                          if not tdata.get("clean", True):
+                              details = {k: tdata[k] for k in trace_issue_keys if tdata.get(k)}
+                              msg = f"[{rel}] tickets.py trace reported non-clean coverage: {json.dumps(details)}"
+                              (failures if strict_trace else advisories).append(msg)
+                      except json.JSONDecodeError as exc:
+                          msg = f"[{rel}] tickets.py trace returned invalid JSON: {exc}"
+                          (failures if strict_trace else advisories).append(msg)
+
               print(f"OK: {rel}")
+
+          if advisories:
+              print("\nBMad traceability advisories (set BMAD_STRICT_TRACE=true to enforce):")
+              for item in advisories:
+                  print(f" - {item}")
 
           if failures:
               print("\nBMad store validation FAILED:", file=sys.stderr)
@@ -117,7 +165,8 @@ jobs:
                   print(f" - {item}", file=sys.stderr)
               sys.exit(1)
 
-          print(f"\nValidated {len(targets)} BMad container(s) cleanly.")
+          trace_note = " (with trace)" if has_trace else " (trace unavailable on <v7.2)"
+          print(f"\nValidated {len(targets)} BMad container(s) cleanly{trace_note}.")
           PY
 
   notify-transitions:

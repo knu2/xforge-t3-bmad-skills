@@ -22,10 +22,10 @@ Follow the installed `bmad-build` skill for the build itself. `bmad-build` commi
 | --- | --- | --- |
 | App code | the project repo | a prepared checkout from the parent commit via `isolation: "worktree"` (includes committed `_bmad/custom/rules.toml`, `t3-bmad.toml`, and `<skill>.toml` overrides) |
 | BMad store | `{project}/_bmad-output`, its own `.git`, gitignored by the app | nothing, until the worker clones the store's `origin` (`output_folder` inside `{project-root}` does not fall back across worktrees, preserving parallel worker isolation) |
-| Personal config & active initiative | `{project}/_bmad/custom/config.user.toml` (plus `rules.user.toml`, `t3-bmad.user.toml`, `<skill>.user.toml`), gitignored via `*.user.toml` | BMAD `v7.1.0` inherits `config.user.toml`, `rules.user.toml`, and `<skill>.user.toml` read-only from the main checkout via git `commondir` when absent locally; do not shadow them with a worktree-local file unless `active_initiative` is unset or points to another initiative |
+| Personal config & active initiative | `{project}/_bmad/custom/config.user.toml` (plus `rules.user.toml`, `t3-bmad.user.toml`, `<skill>.user.toml`), gitignored via `*.user.toml` | BMAD `v7.1+` inherits `config.user.toml`, `rules.user.toml`, and `<skill>.user.toml` read-only from the main checkout via git `commondir` when absent locally; do not shadow them with a worktree-local file unless `active_initiative` is unset (with multiple containers) or points to another initiative |
 | Secrets | secret manager (`op`, `doppler`, `infisical`) or `.env` in the main checkout only | nothing; the worker provisions or copies `.env` only when running a local smoke test |
 
-BMAD `v7.1.0` `tickets.py` requires the `tickets/` subfolder layout (initiative `tickets/tickets.toml` and epic `tickets/tickets.toml`). Ticket status lives in the plan (`<type>-<slug>-plan.md`) beside the leaf inside the epic's `tickets/` folder (or directly in `backlog/`). Recognized plan statuses in `tickets.py` are `draft`, `ready-for-dev`, `in-progress`, `in-review`, `built`, `done`, `blocked`, and `dropped`. `bmad-build` stops at `built`.
+BMAD `v7.1+` `tickets.py` requires the `tickets/` subfolder layout (initiative `tickets/tickets.toml` and epic `tickets/tickets.toml`). Ticket status lives in the plan (`<type>-<slug>-plan.md`, or `<type>-<slug>-<id>-plan.md` on `v7.2+` collision fallback) beside the leaf inside the epic's `tickets/` folder (or directly in `backlog/`). Recognized plan statuses in `tickets.py` are `draft`, `ready-for-dev`, `in-progress`, `in-review`, `built`, `done`, `blocked`, and `dropped`. `bmad-build` stops at `built`.
 
 `tickets.py next` still lists a ticket after it has an assignee. Read `assignee` from `find`. Start a ticket only when that field is empty, or when it names `<me>` resuming their own work (or an explicit human-approved takeover).
 
@@ -128,7 +128,7 @@ Do this from the orchestrator. Do not create the worktree with `git worktree` or
 uv run "_bmad/method/scripts/tickets.py" --project-root . find <ref>
 ```
 
-Stop when `assignee` names someone else (unless the human explicitly asked for a takeover), when `status == "blocked"` or `blocked_at` is set, when `unknown` is non-empty (matching `v7.1.0` `tickets.py classify()`), or when `refine` is true and `refined` is false. Respect `epics` lane filtering from `_bmad/custom/t3-bmad.user.toml` if configured.
+Stop when `assignee` names someone else (unless the human explicitly asked for a takeover), when `status == "blocked"` or `blocked_at` is set, when `unknown` is non-empty (matching `v7.1+` `tickets.py classify()`), or when `refine` is true and `refined` is false. Respect `epics` lane filtering from `_bmad/custom/t3-bmad.user.toml` if configured.
 
 2. Wait for the app base only when this ticket needs code that is not on it yet. `after` entries must be `done` or in review (`in-review` or `built`, board `state: review`). Each `gated_by` epic must have `status: done` in its epic file (`epic-<slug>.md`). When a prerequisite is only in review, its app commit must already be on `origin/<app-base>`. An unrelated open pull request does not hold the ticket. The delegated checkout starts from the parent's commit, so the parent stays on `<app-base>` and does not commit app code.
 
@@ -157,7 +157,7 @@ The worker is a child. It implements directly in step 3 instead of spawning `bma
 git clone --branch "<store-branch>" "<store-origin>" _bmad-output
 ```
 
-- Let BMAD `v7.1.0` inherit `<main-root>/_bmad/custom/config.user.toml` (and `rules.user.toml`, `<skill>.user.toml`) read-only via git `commondir`. Do **not** blindly write a worktree-local `_bmad/custom/config.user.toml`, because a local file completely shadows the main checkout's personal settings (`core.models`, `core.capabilities`, `core.tooling`). Verify resolution (e.g., `uv run "_bmad/scripts/resolve_config.py" --project-root . --check` and `uv run "_bmad/method/scripts/tickets.py" --project-root . find <ref>`), and write a worktree-local `_bmad/custom/config.user.toml` **only** if `active_initiative` is unset or points to another initiative:
+- Let BMAD `v7.1+` inherit `<main-root>/_bmad/custom/config.user.toml` (and `rules.user.toml`, `<skill>.user.toml`) read-only via git `commondir` (on `v7.2.1+`, `tickets.py` also auto-selects a sole top-level container if `active_initiative` is unset). Do **not** blindly write a worktree-local `_bmad/custom/config.user.toml`, because a local file completely shadows the main checkout's personal settings (`core.models`, `core.capabilities`, `core.tooling`). Verify resolution (e.g., `uv run "_bmad/scripts/resolve_config.py" --project-root . --check` and `uv run "_bmad/method/scripts/tickets.py" --project-root . find <ref>`), and write a worktree-local `_bmad/custom/config.user.toml` **only** if `active_initiative` is unset across multiple containers or points to another initiative:
 
 ```toml
 [core]

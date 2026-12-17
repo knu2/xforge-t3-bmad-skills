@@ -30,7 +30,7 @@ Resolve your standardized assignee handle (`<me>`) once per session via `t3-bmad
 
 Partition tickets strictly:
 
-- **Claimable:** `assignee` is empty, the ticket is in `ready_to_start`, `status != "blocked"`, `blocked_at` is empty, `unknown` is empty (matching BMAD `v7.1.0` `tickets.py classify()`), it does not still need refine (`refine` is not true with `refined` false), and it falls inside the developer's configured lane/epics (if `epics` is set in `_bmad/custom/t3-bmad.user.toml` or named by the human).
+- **Claimable:** `assignee` is empty, the ticket is in `ready_to_start`, `status != "blocked"`, `blocked_at` is empty, `unknown` is empty (matching BMAD `v7.1+` `tickets.py classify()`), it does not still need refine (`refine` is not true with `refined` false), and it falls inside the developer's configured lane/epics (if `epics` is set in `_bmad/custom/t3-bmad.user.toml` or named by the human).
 - **Manageable (mine):** `assignee == <me>`. Resume, answer checkpoints, watch PRs, mark `done` on merge, and settle threads only for these tickets.
 - **Teammate-owned (`assignee != ""` and `assignee != <me>`):** strictly read-only. Never claim, resume, modify, watch, or mark `done` a teammate's ticket unless the human explicitly asks to take it over (baton pass).
 
@@ -40,7 +40,7 @@ Pull the store before every board read. The parent pushes the claim and the `don
 
 Before delegating, search existing threads and this thread's `taskId`s. A ticket already in a worker, or in a top-level build thread, stays there. Do not start another worker for it.
 
-Prerequisites and tree checks (including the `v7.1.0` `tickets/` subfolder layout) follow `t3-bmad-handoff`. Several eligible tickets can start together, each its own `delegate_task`, and then this turn ends.
+Prerequisites and tree checks (including the `v7.1+` `tickets/` subfolder layout) follow `t3-bmad-handoff`. Several eligible tickets can start together, each its own `delegate_task`, and then this turn ends.
 
 Call `orchestrator_capabilities` once before the first `delegate_task`. Inherit the provider and model unless the user names one. An unavailable choice stops that launch.
 
@@ -56,4 +56,4 @@ Name every thread by its `link`.
 
 ## Project discovery
 
-Do not hardcode project paths, branches, initiatives, or store URLs. Derive them dynamically from the active git repository and `_bmad-output` using `t3-bmad-handoff`, honoring optional team overrides in `_bmad/custom/t3-bmad.toml` and personal overrides in `_bmad/custom/t3-bmad.user.toml`.
+Do not hardcode project paths, branches, initiatives, or store URLs. Derive them dynamically from the active git repository and `_bmad-output` using `t3-bmad-handoff`, honoring optional team overrides in `_bmad/custom/t3-bmad.toml` and personal overrides in `_bmad/custom/t3-bmad.user.toml`. For bootstrapping a new project, use `t3-bmad-init`.

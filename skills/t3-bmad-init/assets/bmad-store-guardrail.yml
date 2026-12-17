@@ -1,0 +1,277 @@
+# Reusable CI guardrail for a `<project>-bmad` store repository (BMAD v7.1+ / v7.2.x).
+# Copy to: <project>-bmad/.github/workflows/bmad-store-guardrail.yml
+#
+# Required repository configuration on `<project>-bmad`:
+#   - Variable `APP_REPO`: owner/repo of the companion app repo holding `_bmad/`
+#     (e.g., `my-org/my-app`).
+#   - Secret `APP_REPO_TOKEN`: PAT or GitHub App token with `contents: read` on
+#     `APP_REPO` (needed when `APP_REPO` is private; omit if public).
+#   - Variable `APP_REPO_REF` (optional): branch/tag of `APP_REPO` to read `_bmad/`
+#     from (defaults to the app repo's default branch).
+#   - Variable `BMAD_STRICT_TRACE` (optional): set to `true` on BMAD v7.2+ repos
+#     to fail CI when `tickets.py trace` reports `clean: false` (default: advisory).
+#   - Variable `BMAD_WEBHOOK_URL` (optional): webhook URL notified on pushes when
+#     a ticket plan transitions to `status: blocked` or `status: built`.
+#   - Secret `BMAD_WEBHOOK_TOKEN` (optional): Bearer token sent in `Authorization`
+#     header if your webhook endpoint requires authentication.
+
+name: BMad Store Guardrail
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+jobs:
+  validate-board:
+    name: Validate BMad ticket tree
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout companion app _bmad tooling (sparse)
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.APP_REPO }}
+          ref: ${{ vars.APP_REPO_REF }}
+          token: ${{ secrets.APP_REPO_TOKEN || github.token }}
+          path: _app
+          sparse-checkout: |
+            _bmad
+          sparse-checkout-cone-mode: true
+          fetch-depth: 1
+
+      - name: Checkout BMad store into _app/_bmad-output
+        uses: actions/checkout@v4
+        with:
+          path: _app/_bmad-output
+          fetch-depth: 1
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Run tickets.py status, next, and trace (v7.2+) across all containers
+        env:
+          BMAD_STRICT_TRACE: ${{ vars.BMAD_STRICT_TRACE || 'false' }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import subprocess
+          import sys
+          from pathlib import Path
+
+          app_root = Path("_app").resolve()
+          store_root = app_root / "_bmad-output"
+          tickets_py = app_root / "_bmad/method/scripts/tickets.py"
+          strict_trace = os.environ.get("BMAD_STRICT_TRACE", "").lower() in ("1", "true", "yes")
+
+          if not tickets_py.is_file():
+              print(f"ERROR: {tickets_py} not found in APP_REPO", file=sys.stderr)
+              sys.exit(1)
+
+          targets = sorted(
+              p for p in store_root.iterdir()
+              if p.is_dir() and (
+                  p.name.startswith("program-")
+                  or p.name.startswith("initiative-")
+                  or p.name == "backlog"
+              )
+          )
+
+          if not targets:
+              print("No program-*, initiative-*, or backlog directories found; nothing to validate.")
+              sys.exit(0)
+
+          # Auto-detect BMAD v7.2+ `tickets.py trace` subcommand
+          trace_probe = subprocess.run(
+              ["uv", "run", str(tickets_py), "trace", "--help"],
+              capture_output=True, text=True,
+          )
+          has_trace = trace_probe.returncode == 0
+
+          issue_keys = ("problems", "unpinned_after", "undeclared_after", "order_conflict")
+          trace_issue_keys = (
+              "uncovered_ids",
+              "dangling_covers",
+              "covers_drift",
+              "unmapped_okrs",
+              "missing_context",
+          )
+          failures = []
+          advisories = []
+
+          for target in targets:
+              rel = target.relative_to(store_root)
+              for cmd_name in ("status", "next"):
+                  cmd = [
+                      "uv", "run", str(tickets_py),
+                      "--project-root", str(app_root),
+                      "--no-workspace",
+                      cmd_name, str(target),
+                  ]
+                  proc = subprocess.run(cmd, capture_output=True, text=True)
+                  if proc.returncode != 0:
+                      failures.append(
+                          f"[{rel}] tickets.py {cmd_name} exited {proc.returncode}:\n{proc.stderr or proc.stdout}"
+                      )
+                      continue
+                  try:
+                      data = json.loads(proc.stdout)
+                  except json.JSONDecodeError as exc:
+                      failures.append(f"[{rel}] tickets.py {cmd_name} returned invalid JSON: {exc}")
+                      continue
+
+                  for key in issue_keys:
+                      val = data.get(key)
+                      if val:
+                          failures.append(f"[{rel}] tickets.py {cmd_name} reported {key}: {json.dumps(val)}")
+
+              if has_trace:
+                  trace_cmd = [
+                      "uv", "run", str(tickets_py),
+                      "--project-root", str(app_root),
+                      "--no-workspace",
+                      "trace", str(target),
+                  ]
+                  tproc = subprocess.run(trace_cmd, capture_output=True, text=True)
+                  if tproc.returncode != 0:
+                      msg = f"[{rel}] tickets.py trace exited {tproc.returncode}:\n{tproc.stderr or tproc.stdout}"
+                      (failures if strict_trace else advisories).append(msg)
+                  else:
+                      try:
+                          tdata = json.loads(tproc.stdout)
+                          if not tdata.get("clean", True):
+                              details = {k: tdata[k] for k in trace_issue_keys if tdata.get(k)}
+                              msg = f"[{rel}] tickets.py trace reported non-clean coverage: {json.dumps(details)}"
+                              (failures if strict_trace else advisories).append(msg)
+                      except json.JSONDecodeError as exc:
+                          msg = f"[{rel}] tickets.py trace returned invalid JSON: {exc}"
+                          (failures if strict_trace else advisories).append(msg)
+
+              print(f"OK: {rel}")
+
+          if advisories:
+              print("\nBMad traceability advisories (set BMAD_STRICT_TRACE=true to enforce):")
+              for item in advisories:
+                  print(f" - {item}")
+
+          if failures:
+              print("\nBMad store validation FAILED:", file=sys.stderr)
+              for item in failures:
+                  print(f" - {item}", file=sys.stderr)
+              sys.exit(1)
+
+          trace_note = " (with trace)" if has_trace else " (trace unavailable on <v7.2)"
+          print(f"\nValidated {len(targets)} BMad container(s) cleanly{trace_note}.")
+          PY
+
+  notify-transitions:
+    name: Notify blocked/built plan transitions
+    needs: validate-board
+    if: github.event_name == 'push' && vars.BMAD_WEBHOOK_URL != ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout BMad store (with parent commit)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Detect blocked/built transitions and dispatch webhook
+        env:
+          WEBHOOK_URL: ${{ vars.BMAD_WEBHOOK_URL }}
+          WEBHOOK_TOKEN: ${{ secrets.BMAD_WEBHOOK_TOKEN }}
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.sha }}
+          REPO: ${{ github.repository }}
+          COMMIT_URL: ${{ github.event.head_commit.url }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          import subprocess
+          import urllib.request
+
+          before = os.environ.get("BEFORE_SHA", "")
+          after = os.environ["AFTER_SHA"]
+          webhook_url = os.environ["WEBHOOK_URL"]
+          webhook_token = os.environ.get("WEBHOOK_TOKEN", "")
+          repo = os.environ["REPO"]
+          commit_url = os.environ.get("COMMIT_URL", "")
+
+          def parse_frontmatter(text: str) -> dict[str, str]:
+              m = re.match(r"\A---\s*\n(.*?)\n---\s*(?:\n|\Z)", text, re.S)
+              if not m:
+                  return {}
+              out: dict[str, str] = {}
+              for line in m.group(1).splitlines():
+                  if ":" in line and not line.lstrip().startswith("#"):
+                      k, v = line.split(":", 1)
+                      out[k.strip()] = v.strip().strip('"').strip("'")
+              return out
+
+          def git_show(rev: str, path: str) -> str:
+              proc = subprocess.run(
+                  ["git", "show", f"{rev}:{path}"],
+                  capture_output=True, text=True,
+              )
+              return proc.stdout if proc.returncode == 0 else ""
+
+          if not before or set(before) == {"0"}:
+              diff_cmd = ["git", "diff-tree", "--no-commit-id", "--name-only", "-r", after]
+          else:
+              diff_cmd = ["git", "diff", "--name-only", f"{before}..{after}"]
+
+          changed = subprocess.check_output(diff_cmd, text=True).splitlines()
+          plan_files = [p for p in changed if p.endswith("-plan.md")]
+
+          events = []
+          for path in plan_files:
+              new_fm = parse_frontmatter(git_show(after, path))
+              old_fm = parse_frontmatter(git_show(before, path)) if before and set(before) != {"0"} else {}
+              new_status = new_fm.get("status", "")
+              old_status = old_fm.get("status", "")
+              if new_status in ("blocked", "built") and new_status != old_status:
+                  events.append({
+                      "repo": repo,
+                      "plan_path": path,
+                      "ticket": new_fm.get("ticket", ""),
+                      "previous_status": old_status or None,
+                      "status": new_status,
+                      "assignee": new_fm.get("assignee", ""),
+                      "blocked_reason": new_fm.get("blocked_reason", ""),
+                      "commit_url": commit_url,
+                  })
+
+          if not events:
+              print("No blocked/built transitions in this push.")
+              raise SystemExit(0)
+
+          summary_lines = [
+              f"[{e['status'].upper()}] {e['plan_path']} (assignee: {e['assignee'] or 'unassigned'})"
+              + (f" — {e['blocked_reason']}" if e["blocked_reason"] else "")
+              for e in events
+          ]
+          payload = {
+              "text": f"BMad board update in {repo}:\n" + "\n".join(summary_lines) + (f"\n{commit_url}" if commit_url else ""),
+              "events": events,
+          }
+
+          headers = {"Content-Type": "application/json"}
+          if webhook_token:
+              headers["Authorization"] = f"Bearer {webhook_token}"
+
+          req = urllib.request.Request(
+              webhook_url,
+              data=json.dumps(payload).encode("utf-8"),
+              headers=headers,
+              method="POST",
+          )
+          with urllib.request.urlopen(req, timeout=15) as resp:
+              print(f"Dispatched {len(events)} transition event(s); HTTP {resp.status}")
+          PY
