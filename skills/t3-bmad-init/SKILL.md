@@ -15,9 +15,11 @@ description: >-
 
 Bootstraps a project directory for **T3 Code + BMAD (`v7.1+`, `v7.2.x` recommended)** with a separate Git BMad store (`_bmad-output`) so `t3-bmad-orchestrator` and `t3-bmad-handoff` work out of the box with zero hardcoded paths.
 
+This skill is **completely environment-agnostic**: it runs in whichever local or linked T3 Code environment (macOS, Linux, or a remote host) the thread is attached to, never assumes a specific machine or home path, and derives all repository paths and remotes dynamically from the active environment.
+
 Every step is **idempotent**: inspect what already exists first and skip anything already configured. Never overwrite existing `_bmad/custom/` files or force-push existing remotes.
 
-Bundled templates live beside this skill in `assets/`:
+Bundled templates live beside this `SKILL.md` in `assets/` (resolve relative to the installed skill directory):
 - `assets/t3-bmad.toml` (optional committed team overrides)
 - `assets/t3-bmad.user.toml` (optional gitignored personal overrides)
 - `assets/bmad-store-guardrail.yml` (reusable GitHub Actions guardrail for `<project>-bmad`)
@@ -47,11 +49,12 @@ if [ -z "$ASSIGNEE" ]; then
 fi
 ```
 
-Verify the companion global skills `t3-bmad-orchestrator` and `t3-bmad-handoff` are installed (e.g., `~/.agents/skills/t3-bmad-*`). If missing, note the install command:
+Verify the companion global skills `t3-bmad-orchestrator` and `t3-bmad-handoff` are installed in the active environment (e.g., `~/.agents/skills/t3-bmad-*` or the harness's global skills directory). If missing on this machine, install them with:
 
 ```bash
 npx skills add https://github.com/knu2/xforge-t3-bmad-skills.git --global --skill '*' -y
 ```
+*(Or use the SSH URL `git@github.com:knu2/xforge-t3-bmad-skills.git` if this machine authenticates to GitHub over SSH.)*
 
 ## Step 2: Confirm project and repository layout
 
@@ -101,10 +104,9 @@ Run from the app repository root:
    grep -qxF '_bmad-output/' .gitignore 2>/dev/null || printf '\n# Separate Git BMad store\n_bmad-output/\n' >> .gitignore
    ```
 
-3. **Clone the BMad store into `_bmad-output`** (if `_bmad-output/.git` is missing):
+3. **Clone the BMad store into `_bmad-output`** (if `_bmad-output/.git` is missing — uses `gh repo clone` so the machine's configured GitHub protocol, HTTPS or SSH, is honored automatically):
    ```bash
-   STORE_URL="$(gh repo view "<org>/<project>-bmad" --json url -q .url).git"
-   git clone "$STORE_URL" _bmad-output
+   gh repo clone "<org>/<project>-bmad" _bmad-output
    ```
    Verify `git -C _bmad-output rev-parse --abbrev-ref --symbolic-full-name '@{u}'` resolves to `origin/<store-branch>`.
 

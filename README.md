@@ -12,15 +12,17 @@ Reusable, team-ready **T3 Code + BMAD (`v7.1+`, `v7.2.x` recommended)** project 
 
 ## Installation
 
-Install all 3 skills globally into `~/.agents/skills/` (or into a single project's `.agents/skills/`) via [`npx skills`](https://github.com/vercel-labs/skills):
+Install all 3 skills globally on **any machine or T3 Code environment** (macOS, Linux, or a linked remote host) via [`npx skills`](https://github.com/vercel-labs/skills):
 
 ```bash
-# Global install for your developer machine (private repo via SSH or authenticated HTTPS)
+# Global install (authenticated HTTPS — or use git@github.com:knu2/xforge-t3-bmad-skills.git for SSH)
 npx skills add https://github.com/knu2/xforge-t3-bmad-skills.git --global --skill '*' -y
 
 # Or install directly into a single project
 npx skills add https://github.com/knu2/xforge-t3-bmad-skills.git --skill '*' -y
 ```
+
+*(Skills are completely environment-agnostic and never assume a specific host. When using T3 Code with multiple linked environments, install the skills on each machine where you run threads and pick that environment when opening your project.)*
 
 Set your standardized GitHub handle once so ticket claims match PR authorship across your team:
 

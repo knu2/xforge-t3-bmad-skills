@@ -2,17 +2,21 @@
 
 This guide walks through bootstrapping a new (or existing) repository for **T3 Code + BMAD (`v7.1+`, `v7.2.x` recommended)** using a separate Git BMad store (`_bmad-output`) and the `t3-bmad-*` skills.
 
+All three skills are **environment-agnostic** — they work identically on macOS, Linux, or any linked T3 Code environment with zero hardcoded hostnames or paths. Always install the skills on the specific machine/environment where you want your threads to run, and select that environment when opening your project in T3 Code.
+
 ---
 
 ## Fast Path: Use the `t3-bmad-init` Skill
 
-Once the `t3-bmad-*` skills are installed globally on your machine:
+On the machine where you want to build (e.g., your laptop locally or a remote linked host), install the `t3-bmad-*` skills globally once:
 
 ```bash
 npx skills add https://github.com/knu2/xforge-t3-bmad-skills.git --global --skill '*' -y
+# Or over SSH:
+# npx skills add git@github.com:knu2/xforge-t3-bmad-skills.git --global --skill '*' -y
 ```
 
-Open your new (or existing) project directory in T3 Code and ask the agent:
+In T3 Code, select that environment (e.g., your local machine), open your new or existing project directory, and ask the agent:
 
 > "Use `t3-bmad-init` to bootstrap this project (`<org>/<project>`) with BMAD and a private `<org>/<project>-bmad` store repo (plus the CI guardrail)."
 
@@ -55,8 +59,8 @@ npx --yes bmad-method install -m method -t antigravity,claude-code,codex,cursor 
 # 2. Gitignore the separate BMad store inside the app repo
 printf '\n# Separate Git BMad store\n_bmad-output/\n' >> .gitignore
 
-# 3. Clone the BMad store into `_bmad-output`
-git clone "https://github.com/<org>/<project>-bmad.git" _bmad-output
+# 3. Clone the BMad store into `_bmad-output` (honors your machine's gh HTTPS/SSH config)
+gh repo clone "<org>/<project>-bmad" _bmad-output
 
 # 4. Validate BMAD config
 uv run "_bmad/scripts/resolve_config.py" --project-root . --check
