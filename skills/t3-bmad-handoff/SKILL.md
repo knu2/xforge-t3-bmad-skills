@@ -130,7 +130,14 @@ uv run "_bmad/method/scripts/tickets.py" --project-root . find <ref>
 
 Stop when `assignee` names someone else (unless the human explicitly asked for a takeover), when `status == "blocked"` or `blocked_at` is set, when `unknown` is non-empty (matching `v7.1+` `tickets.py classify()`), or when `refine` is true and `refined` is false. Respect `epics` lane filtering from `_bmad/custom/t3-bmad.user.toml` if configured.
 
-2. Wait for the app base only when this ticket needs code that is not on it yet. `after` entries must be `done` or in review (`in-review` or `built`, board `state: review`). Each `gated_by` epic must have `status: done` in its epic file (`epic-<slug>.md`). When a prerequisite is only in review, its app commit must already be on `origin/<app-base>`. An unrelated open pull request does not hold the ticket. The delegated checkout starts from the parent's commit, so the parent stays on `<app-base>` and does not commit app code.
+2. Wait for the app base only when this ticket needs code that is not on it yet. `after` entries must be `done` or in review (`in-review` or `built`, board `state: review`). Each `gated_by` epic must have `status: done` in its epic file (`epic-<slug>.md`). When a prerequisite is only in review, its app commit must already be on `origin/<app-base>`. An unrelated open pull request does not hold the ticket. Before launching a new worktree worker, fast-forward the parent checkout on `<app-base>` so the delegated checkout starts from the latest base commit (and never commit app code in the parent):
+
+```bash
+git fetch origin "<app-base>"
+git pull --ff-only origin "<app-base>"
+```
+
+Halt and ask the human if `--ff-only` fails (for example, due to local uncommitted edits or diverged commits on `<app-base>`).
 
 3. Claim it with `tickets.py mark`. Pass the plan's current status (`draft` when `find` shows `status: ""`) and your resolved `<me>` handle. Calling `mark` without `--blocked` clears any stale `blocked_at`/`blocked_reason`.
 
@@ -178,6 +185,7 @@ uv run --no-cache "_bmad/scripts/render_skill.py" --project-root . --skill .agen
   - Async Plan PR mode (`plan_pr_for_hitl = true` and ticket has `hitl: true` or `plan_checkpoint`, or explicitly requested): commit the draft plan on a short-lived branch `plan/<slug>` in `_bmad-output`, push `plan/<slug>` to `<store-origin>`, open a Plan PR against `<store-branch>`, link it, and end the turn. Do not start app coding until the parent relays approval (and once merged/approved, sync `_bmad-output` back to `origin/<store-branch>` before continuing).
 - **At any other human checkpoint (Open Questions, scope split, or halt) or when the plan reaches `built`:** commit and push **all** store files `bmad-build` wrote or updated in `_bmad-output` (the plan file, plus `deferred-work.md` and any `tickets.toml` edits from `tickets.py note` if modified) using bounded rebase-retry.
 - **At `built`:** ensure app files are committed on the worktree branch, push that branch, open the pull request against `<app-base>` (requesting configured `reviewers` if set and not covered by `CODEOWNERS`), and link it. Leave `.env`, `_bmad/custom/*.user.toml`, unrelated lockfile edits, `graphify-out/` churn, `exclude_from_app_commit` entries, and local/scratch artifacts out of the app commit.
+- **Rebasing when asked (PR merge conflict or overlapping base updates):** do not rebase unprompted while implementing on an independent lane. When the parent sends a rebase instruction via `t3_thread_send`, run `git fetch origin "<app-base>" && git rebase "origin/<app-base>"`, resolve any conflicts, re-run verification, push with `git push --force-with-lease`, and report the new head SHA (plus the PR URL) before ending the turn.
 - Then end the turn. Report the plan path, its status, and the pull request URL (app PR or Plan PR) when one exists. Do not wait in the turn for the answer.
 
 ## Parent: after the wake
@@ -192,9 +200,12 @@ Read the result T3 delivered. Use `t3_thread_read` on `childThreadId` when the s
 | `blocked`, intent gap, scope split, review halt, or push contention | Ask the human. Send the decision to the child. |
 | `built`, app pull request open | Ask the human (or peer reviewer) to review/merge it. `watch_pull_request` on that URL, then end the turn. |
 | Peer review comments on watched app PR | Forward actionable review comments to `childThreadId` via `t3_thread_send` (or apply tiny fixes directly) and re-watch after push. |
-| App pull request merged | Verify `assignee == <me>` (or explicit takeover), mark `done`, commit that plan in `_bmad-output`, and push via bounded rebase-retry. |
+| Merge conflict on watched app PR (or paused worker needs newly merged base commits on overlapping files) | Send `t3_thread_send` to `childThreadId` to `git fetch origin "<app-base>" && git rebase "origin/<app-base>"`, resolve conflicts, re-run verification, push with `git push --force-with-lease`, and report the new head SHA; keep watching the PR. Do **not** interrupt already-running parallel workers on independent lanes when a sibling PR merges. |
+| App pull request merged | Verify `assignee == <me>` (or explicit takeover), fast-forward `<app-base>` (`git fetch origin "<app-base>" && git pull --ff-only origin "<app-base>"`; halt and ask the human if `--ff-only` fails), mark `done`, commit that plan in `_bmad-output`, and push via bounded rebase-retry. |
 
 ```bash
+git fetch origin "<app-base>"
+git pull --ff-only origin "<app-base>"
 uv run "_bmad/method/scripts/tickets.py" --project-root . mark <ref> done
 ```
 

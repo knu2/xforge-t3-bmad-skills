@@ -8,7 +8,7 @@ Reusable, team-ready **T3 Code + BMAD (`v7.1+`, `v7.2.x` recommended)** project 
 | --- | --- | --- |
 | `t3-bmad-init` | [`skills/t3-bmad-init/SKILL.md`](skills/t3-bmad-init/SKILL.md) | Bootstraps a new or existing T3 project with BMAD (`v7.2+`), a separate Git BMad store (`_bmad-output`), `.gitignore`, GitHub-handle identity, optional `_bmad/custom/t3-bmad*.toml`, and the `<project>-bmad` CI guardrail (bundled in `assets/`). |
 | `t3-bmad-orchestrator` | [`skills/t3-bmad-orchestrator/SKILL.md`](skills/t3-bmad-orchestrator/SKILL.md) | Runs the shared BMad board: enforces assignee ownership, claims unassigned ready tickets, delegates one async worktree worker per ticket, watches PRs, marks merged tickets `done`, and settles completed threads. |
-| `t3-bmad-handoff` | [`skills/t3-bmad-handoff/SKILL.md`](skills/t3-bmad-handoff/SKILL.md) | Defines the worker handoff protocol: dynamic repo/store/identity discovery, bounded rebase-retry store publishing, BMAD `v7.1+` worktree config inheritance, optional `hitl: true` Plan PRs, smoke-test `.env` provisioning, and timezone baton passes. |
+| `t3-bmad-handoff` | [`skills/t3-bmad-handoff/SKILL.md`](skills/t3-bmad-handoff/SKILL.md) | Defines the worker handoff protocol: dynamic repo/store/identity discovery, bounded rebase-retry store publishing, `<app-base>` fast-forward and parallel worktree conflict rebasing, BMAD `v7.1+` worktree config inheritance, optional `hitl: true` Plan PRs, smoke-test `.env` provisioning, and timezone baton passes. |
 
 ## Installation
 
