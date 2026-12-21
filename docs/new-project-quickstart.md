@@ -12,9 +12,7 @@ On the machine where you want to build (e.g., your laptop locally or a remote li
 
 ```bash
 # Use `--copy` so Antigravity receives real files (Antigravity blocks `read_file` on symlinks into `~/.agents/skills/`)
-npx skills add https://github.com/knu2/xforge-t3-bmad-skills.git --global --skill '*' --copy -y
-# Or over SSH:
-# npx skills add git@github.com:knu2/xforge-t3-bmad-skills.git --global --skill '*' --copy -y
+npx skills add knu2/xforge-t3-bmad-skills --global --skill '*' --copy -y
 ```
 
 In T3 Code, select that environment (e.g., your local machine), open your new or existing project directory, and ask the agent (replacing `my-org/my-app` with your GitHub owner and repo name, or omitting it to infer from the folder name):
@@ -35,7 +33,7 @@ Ensure `uv`, Node.js 22+, `git`, and authenticated `gh` are installed, then set 
 
 ```bash
 git config --global bmad.assignee "$(gh api user -q .login)"
-npx skills add https://github.com/knu2/xforge-t3-bmad-skills.git --global --skill '*' --copy -y
+npx skills add knu2/xforge-t3-bmad-skills --global --skill '*' --copy -y
 ```
 
 ### Step 2 — Create the two GitHub repositories
@@ -109,7 +107,7 @@ When another developer joins a repo already bootstrapped with `t3-bmad-init`:
 ```bash
 # 1. Standardize your GitHub handle once per machine
 git config --global bmad.assignee "$(gh api user -q .login)"
-npx skills add https://github.com/knu2/xforge-t3-bmad-skills.git --global --skill '*' --copy -y
+npx skills add knu2/xforge-t3-bmad-skills --global --skill '*' --copy -y
 
 # 2. Clone the app repo and the separate BMad store
 git clone "https://github.com/<org>/<project>.git"

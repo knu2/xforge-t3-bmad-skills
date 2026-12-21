@@ -52,9 +52,9 @@ fi
 Verify the companion global skills `t3-bmad-orchestrator` and `t3-bmad-handoff` are installed in the active environment (e.g., `~/.agents/skills/t3-bmad-*` or the harness's global skills directory). If missing on this machine, install them with:
 
 ```bash
-npx skills add https://github.com/knu2/xforge-t3-bmad-skills.git --global --skill '*' --copy -y
+npx skills add knu2/xforge-t3-bmad-skills --global --skill '*' --copy -y
 ```
-*(Pass `--copy` so Antigravity gets real files instead of symlinks into `~/.agents/skills/`, which Antigravity's `read_file` boundary blocks. Use `git@github.com:knu2/xforge-t3-bmad-skills.git` if this machine authenticates over SSH.)*
+*(Pass `--copy` so Antigravity gets real files instead of symlinks into `~/.agents/skills/`, which Antigravity's `read_file` boundary blocks.)*
 
 ## Step 2: Confirm project and repository layout
 

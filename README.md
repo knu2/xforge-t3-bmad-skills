@@ -15,12 +15,11 @@ Reusable, team-ready **T3 Code + BMAD (`v7.1+`, `v7.2.x` recommended)** project 
 Install all 3 skills globally on **any machine or T3 Code environment** (macOS, Linux, or a linked remote host) via [`npx skills`](https://github.com/vercel-labs/skills):
 
 ```bash
-# Global install (authenticated HTTPS — or use git@github.com:knu2/xforge-t3-bmad-skills.git for SSH)
-# `--copy` is recommended because Antigravity blocks `read_file` on symlinks resolving into `~/.agents/skills/`.
-npx skills add https://github.com/knu2/xforge-t3-bmad-skills.git --global --skill '*' --copy -y
+# Global install (`--copy` is recommended because Antigravity blocks `read_file` on symlinks resolving into `~/.agents/skills/`)
+npx skills add knu2/xforge-t3-bmad-skills --global --skill '*' --copy -y
 
 # Or install directly into a single project
-npx skills add https://github.com/knu2/xforge-t3-bmad-skills.git --skill '*' --copy -y
+npx skills add knu2/xforge-t3-bmad-skills --skill '*' --copy -y
 ```
 
 *(Skills are completely environment-agnostic and never assume a specific host. When using T3 Code with multiple linked environments, install the skills on each machine where you run threads and pick that environment when opening your project. If T3 Code's Antigravity provider still has symlinks into `~/.agents/skills/` under `~/.t3/userdata/providers/antigravity/*/config/skills/`, replace them with real copies using `cp -RL ~/.agents/skills/t3-bmad-*` or use Claude Code / Codex.)*
