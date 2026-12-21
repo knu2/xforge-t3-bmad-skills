@@ -1,0 +1,33 @@
+# Optional team-committed overrides for t3-bmad-orchestrator and t3-bmad-handoff.
+# Copy to: <project-root>/_bmad/custom/t3-bmad.toml
+#
+# Every key is optional — when omitted, t3-bmad-handoff derives values dynamically
+# from git and _bmad-output. Because this file is separate from config.toml,
+# `resolve_config.py --check` stays clean.
+
+# Explicit app pull-request target branch (default: main checkout's current branch / origin/HEAD)
+# base_branch = "main"
+
+# Explicit BMad store branch (default: _bmad-output tracking branch / origin/HEAD)
+# store_branch = "main"
+
+# Default bmad-build route: "full" (Checkpoint 1 enabled), "auto", or "oneshot"
+default_route = "full"
+
+# Push Checkpoint 1 draft plans for `hitl: true` / `plan_checkpoint` tickets to
+# a short-lived `plan/<slug>` PR on the BMad store repo for async peer review.
+plan_pr_for_hitl = false
+
+# Command to provision `.env` inside a delegated worktree ONLY when running a smoke test.
+# Examples:
+#   env_command = "op inject -i .env.tpl -o .env"
+#   env_command = "doppler secrets download --no-file --format env > .env"
+#   env_command = "infisical export --env=dev --format=dotenv > .env"
+# env_command = ""
+
+# Optional GitHub handles requested as reviewers on app PRs (when not handled by CODEOWNERS)
+# reviewers = ["teammate-a", "teammate-b"]
+
+# Extra generated/scratch paths to keep out of app commits
+# (in addition to .env, _bmad/custom/*.user.toml, unrelated lockfiles, and graphify-out/)
+exclude_from_app_commit = ["graphify-out/"]
